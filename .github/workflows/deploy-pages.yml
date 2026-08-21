@@ -1,0 +1,107 @@
+name: Deploy AWS S3 eu-west-1 EDL
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/deploy-pages.yml
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build EDL
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p _site
+          curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --retry 3 \
+            --output ip-ranges.json \
+            https://ip-ranges.amazonaws.com/ip-ranges.json
+
+          jq -r '
+            (.prefixes[]
+              | select(.service == "S3" and .region == "eu-west-1")
+              | .ip_prefix),
+            (.ipv6_prefixes[]
+              | select(.service == "S3" and .region == "eu-west-1")
+              | .ipv6_prefix)
+          ' ip-ranges.json | LC_ALL=C sort -u > _site/aws-s3-eu-west-1.txt
+
+          test -s _site/aws-s3-eu-west-1.txt
+
+          if grep -Ev '^([0-9A-Fa-f:.]+)/[0-9]{1,3}$' _site/aws-s3-eu-west-1.txt; then
+            echo "Unexpected content in the generated EDL" >&2
+            exit 1
+          fi
+
+          touch _site/.nojekyll
+
+          sync_token="$(jq -r '.syncToken' ip-ranges.json)"
+          create_date="$(jq -r '.createDate' ip-ranges.json)"
+          prefix_count="$(wc -l < _site/aws-s3-eu-west-1.txt | tr -d ' ')"
+
+          cat > _site/index.html <<EOF
+          <!doctype html>
+          <html lang="fr">
+            <head>
+              <meta charset="utf-8">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+              <title>AWS S3 eu-west-1 EDL</title>
+              <style>
+                :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+                body { max-width: 48rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.55; }
+                code { overflow-wrap: anywhere; }
+              </style>
+            </head>
+            <body>
+              <h1>AWS S3 eu-west-1 EDL</h1>
+              <p>Liste publique de préfixes CIDR AWS S3 pour la région eu-west-1.</p>
+              <p><a href="aws-s3-eu-west-1.txt">Télécharger l'EDL</a></p>
+              <dl>
+                <dt>Préfixes</dt><dd>${prefix_count}</dd>
+                <dt>Date de la source AWS</dt><dd>${create_date}</dd>
+                <dt>Jeton de synchronisation AWS</dt><dd>${sync_token}</dd>
+              </dl>
+              <p>Source : <a href="https://ip-ranges.amazonaws.com/ip-ranges.json">AWS ip-ranges.json</a></p>
+            </body>
+          </html>
+          EOF
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
