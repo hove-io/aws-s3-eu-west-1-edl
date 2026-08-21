@@ -10,8 +10,8 @@ un pare-feu Palo Alto Networks.
 https://hove-io.github.io/aws-s3-eu-west-1-edl/aws-s3-eu-west-1.txt
 ```
 
-Le fichier contient un préfixe CIDR IPv4 ou IPv6 par ligne, sans en-tête ni
-commentaire.
+Le fichier contient un préfixe CIDR IPv4 par ligne, sans en-tête ni
+commentaire. Les préfixes IPv6 sont volontairement exclus.
 
 ## Fonctionnement
 
@@ -19,7 +19,7 @@ Le workflow GitHub Actions :
 
 1. télécharge la source officielle `https://ip-ranges.amazonaws.com/ip-ranges.json` ;
 2. conserve uniquement `service == "S3"` et `region == "eu-west-1"` ;
-3. trie et déduplique les préfixes IPv4 et IPv6 ;
+3. trie et déduplique les préfixes IPv4 ;
 4. publie le résultat avec GitHub Pages en HTTPS.
 
 Il s'exécute à chaque modification du workflow, manuellement et toutes les six

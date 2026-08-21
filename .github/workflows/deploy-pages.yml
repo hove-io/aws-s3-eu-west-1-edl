@@ -48,15 +48,12 @@ jobs:
           jq -r '
             (.prefixes[]
               | select(.service == "S3" and .region == "eu-west-1")
-              | .ip_prefix),
-            (.ipv6_prefixes[]
-              | select(.service == "S3" and .region == "eu-west-1")
-              | .ipv6_prefix)
+              | .ip_prefix)
           ' ip-ranges.json | LC_ALL=C sort -u > _site/aws-s3-eu-west-1.txt
 
           test -s _site/aws-s3-eu-west-1.txt
 
-          if grep -Ev '^([0-9A-Fa-f:.]+)/[0-9]{1,3}$' _site/aws-s3-eu-west-1.txt; then
+          if grep -Ev '^([0-9]{1,3}\.){3}[0-9]{1,3}/([0-9]|[12][0-9]|3[0-2])$' _site/aws-s3-eu-west-1.txt; then
             echo "Unexpected content in the generated EDL" >&2
             exit 1
           fi
@@ -82,7 +79,7 @@ jobs:
             </head>
             <body>
               <h1>AWS S3 eu-west-1 EDL</h1>
-              <p>Liste publique de préfixes CIDR AWS S3 pour la région eu-west-1.</p>
+              <p>Liste publique de préfixes CIDR IPv4 AWS S3 pour la région eu-west-1.</p>
               <p><a href="aws-s3-eu-west-1.txt">Télécharger l'EDL</a></p>
               <dl>
                 <dt>Préfixes</dt><dd>${prefix_count}</dd>
